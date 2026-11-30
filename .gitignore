@@ -1,0 +1,9 @@
+# Locally supplied web fonts
+/www/fonts/**/*.[Tt][Tt][Ff]
+/www/fonts/**/*.[Oo][Tt][Ff]
+/www/fonts/**/*.[Ww][Oo][Ff][Ff]
+/www/fonts/**/*.[Ww][Oo][Ff][Ff]2
+
+# Mecipe backup files
+*.[Mm][Ee][Cc][Ii][Pp][Ee]
+*.[Mm][Ee][Cc][Ii][Pp][Ee].[Pp][Aa][Rr][Tt]

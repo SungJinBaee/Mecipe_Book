@@ -1,0 +1,92 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f1e8">
+  <title>Mecipe Book</title>
+  <link rel="icon" type="image/png" sizes="128x128" href="icon.png">
+  <link rel="preload" href="cover.jpg" as="image">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="archive.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="splash" id="splash" aria-hidden="true">
+    <div class="splash-cover"><span>Mecipe</span> <em>Book</em></div>
+  </div>
+  <main class="shell">
+    <p class="status" id="status" role="status">Mecipe 백업을 확인하는 중입니다.</p>
+    <div class="book" id="book" hidden inert>
+      <section class="reader" aria-label="레시피 북">
+        <button id="open-reader-menu" type="button" aria-label="책 메뉴 열기" aria-haspopup="dialog" aria-controls="reader-menu" title="가운데를 누르면 책 메뉴가 열립니다"></button>
+        <div id="page-window">
+          <div class="paper paper-left" id="paper-left">
+            <section class="index" id="index" aria-labelledby="index-title">
+              <div class="index-toolbar">
+                <h1 id="index-title" tabindex="-1">목차</h1>
+                <label class="sr-only" for="search">레시피 검색</label>
+                <input id="search" type="search" placeholder="이름, 재료, 태그 검색">
+                <label class="sr-only" for="tag">태그 필터</label>
+                <select id="tag"><option value="">모든 태그</option></select>
+                <button id="pin-tag" type="button" aria-label="태그 고정" aria-pressed="false" disabled>고정</button>
+                <span class="sr-only" id="count" aria-live="polite"></span>
+              </div>
+              <nav id="contents" class="contents" aria-label="레시피 목차"></nav>
+            </section>
+          </div>
+          <div class="paper paper-right" id="paper-right" hidden></div>
+        </div>
+        <nav class="page-turns" aria-label="책장 넘기기">
+          <button id="prev" class="turn-arrow turn-previous" type="button" aria-label="이전 장"></button>
+          <button id="next" class="turn-arrow turn-next" type="button" aria-label="다음 장"></button>
+        </nav>
+        <span class="sr-only" id="position" aria-live="polite"></span>
+      </section>
+    </div>
+  </main>
+  <dialog class="reader-menu font-dialog" id="reader-menu" aria-labelledby="reader-menu-title">
+    <div class="reader-menu-heading">
+      <h2 id="reader-menu-title">책 메뉴</h2>
+      <button id="close-reader-menu" type="button" autofocus>닫기</button>
+    </div>
+    <div class="reader-tools">
+      <button id="go-index" type="button" hidden>목차로</button>
+      <button id="open-fonts" type="button" aria-haspopup="dialog">글꼴</button>
+    </div>
+    <div id="pinned" aria-label="고정 태그" role="group" hidden></div>
+  </dialog>
+  <dialog class="font-dialog" id="font-dialog" aria-labelledby="font-title">
+    <form id="font-settings">
+      <h2 id="font-title">글꼴 설정</h2>
+      <details class="font-picker" name="font-picker" id="font-ko">
+        <summary><span>한글</span><span class="font-selection"></span></summary>
+        <input type="hidden" name="ko">
+        <div class="font-options"></div>
+      </details>
+      <details class="font-picker" name="font-picker" id="font-en">
+        <summary><span>영문</span><span class="font-selection"></span></summary>
+        <input type="hidden" name="en">
+        <div class="font-options"></div>
+      </details>
+      <details class="font-picker" name="font-picker" id="font-number">
+        <summary><span>숫자</span><span class="font-selection"></span></summary>
+        <input type="hidden" name="number">
+        <div class="font-options"></div>
+      </details>
+      <p id="font-status" role="status" hidden></p>
+      <div class="font-actions">
+        <button id="cancel-fonts" type="button">닫기</button>
+        <button id="save-fonts" type="submit">적용</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="video-dialog" id="video-dialog" aria-labelledby="video-title">
+    <div class="video-toolbar">
+      <h2 id="video-title"></h2>
+      <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+    </div>
+    <div id="video-player"></div>
+  </dialog>
+</body>
+</html>
