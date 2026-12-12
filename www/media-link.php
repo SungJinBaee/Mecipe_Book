@@ -40,43 +40,116 @@ if (!is_string($url) || strlen($url) > 2048 || ($provider = mediaHost($url)) ===
 }
 if (!function_exists('curl_init')) {
     http_response_code(503);
+    echo json_encode(['error' => 'curl_unavailable']);
     exit;
 }
 
-for ($hop = 0; $hop < 5; $hop++) {
-    if (mediaHost($url) !== $provider) {
-        break;
-    }
-    $path = (string) parse_url($url, PHP_URL_PATH);
-    $canonical = [
-        'tiktok' => '~/(?:video|photo|player/v1)/\d+(?:/|$)~',
-        'threads' => '~^/@[\w.]+/post/[\w-]+(?:/|$)~',
-        'facebook' => '~/(?:watch|video\.php|videos|reel|reels)(?:/|$)~',
-    ];
-    if (preg_match($canonical[$provider], $path)) {
-        echo json_encode(['url' => $url]);
-        exit;
-    }
+function requestMedia(string $url, bool $readBody = false): array
+{
+    $body = '';
     $request = curl_init($url);
     curl_setopt_array($request, [
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT_MS => 1200,
-        CURLOPT_TIMEOUT_MS => 2000,
-        CURLOPT_USERAGENT => 'Mozilla/5.0',
-        CURLOPT_WRITEFUNCTION => static function ($handle, $chunk): int {
-            // Only response headers are needed to expand a share link.
-            return 0;
+        CURLOPT_CONNECTTIMEOUT_MS => 2000,
+        CURLOPT_TIMEOUT_MS => 3500,
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use ($readBody, &$body): int {
+            if (!$readBody || strlen($body) + strlen($chunk) > 131072) {
+                return 0;
+            }
+            $body .= $chunk;
+            return strlen($chunk);
         },
     ]);
     curl_exec($request);
     $status = curl_getinfo($request, CURLINFO_RESPONSE_CODE);
     $next = curl_getinfo($request, CURLINFO_REDIRECT_URL);
     curl_close($request);
-    if ($status < 300 || $status >= 400 || !is_string($next) || $next === '') {
-        break;
-    }
-    $url = $next;
+    return [$status, is_string($next) ? $next : '', $body];
 }
 
-http_response_code(404);
+function tikTokPlayerUrl(string $url): ?string
+{
+    $path = (string) parse_url($url, PHP_URL_PATH);
+    if (preg_match('~/(?:video|photo|player/v1)/(\d+)(?:/|$)~', $path, $match)) {
+        return 'https://www.tiktok.com/player/v1/' . $match[1];
+    }
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+    foreach (['item_id', 'share_item_id', 'aweme_id'] as $key) {
+        $id = $query[$key] ?? null;
+        if (is_string($id) && preg_match('/^\d{15,25}$/D', $id)) {
+            return 'https://www.tiktok.com/player/v1/' . $id;
+        }
+    }
+    return null;
+}
+
+function expandMedia(string $url, string $provider, float $deadline): ?string
+{
+    $seen = [];
+    for ($hop = 0; $hop < 5; $hop++) {
+        if (mediaHost($url) !== $provider || isset($seen[$url])) {
+            break;
+        }
+        $seen[$url] = true;
+        if ($provider === 'tiktok') {
+            $player = tikTokPlayerUrl($url);
+            if ($player !== null) {
+                return $player;
+            }
+        } else {
+            $path = (string) parse_url($url, PHP_URL_PATH);
+            $pattern = $provider === 'threads'
+                ? '~^/@[\w.]+/post/[\w-]+(?:/|$)~'
+                : '~/(?:watch|video\.php|videos|reel|reels)(?:/|$)~';
+            if (preg_match($pattern, $path)) {
+                return $url;
+            }
+        }
+        if (microtime(true) >= $deadline) {
+            break;
+        }
+        [$status, $next] = requestMedia($url);
+        if ($status < 300 || $status >= 400 || $next === '') {
+            break;
+        }
+        $url = $next;
+    }
+    return null;
+}
+
+$deadline = microtime(true) + 8;
+$resolved = expandMedia($url, $provider, $deadline);
+if ($resolved === null && $provider === 'tiktok') {
+    $candidates = [$url];
+    if (strtolower((string) parse_url($url, PHP_URL_HOST)) === 'lite.tiktok.com') {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if (preg_match('~^/t/[\w-]+/?$~D', $path)) {
+            $standard = 'https://www.tiktok.com' . $path;
+            $resolved = expandMedia($standard, $provider, $deadline);
+            $candidates[] = $standard;
+        }
+    }
+    foreach ($candidates as $candidate) {
+        if ($resolved !== null || microtime(true) >= $deadline) {
+            break;
+        }
+        // Ask TikTok for the ID only. The returned HTML is never used in the reader.
+        [$status, , $body] = requestMedia('https://www.tiktok.com/oembed?url=' . rawurlencode($candidate), true);
+        if ($status === 200) {
+            $data = json_decode($body, true);
+            $id = $data['embed_product_id'] ?? null;
+            if (is_string($id) && preg_match('/^\d{15,25}$/D', $id)) {
+                $resolved = 'https://www.tiktok.com/player/v1/' . $id;
+            }
+        }
+    }
+}
+
+if ($resolved !== null) {
+    echo json_encode(['url' => $resolved]);
+} else {
+    http_response_code(404);
+    echo json_encode(['error' => 'unresolved']);
+}

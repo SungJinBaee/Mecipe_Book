@@ -456,7 +456,10 @@ function getVideoEmbed(url) {
   }
 
   if (['tiktok.com', 'lite.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(host)) {
-    const id = /\/(?:video|photo|player\/v1)\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1];
+    const pathId = /\/(?:video|photo|player\/v1)\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1];
+    const sharedId = ['item_id', 'share_item_id', 'aweme_id']
+      .map(key => url.searchParams.get(key)).find(value => /^\d{15,25}$/.test(value ?? ''));
+    const id = pathId || sharedId;
     const name = host === 'lite.tiktok.com' ? 'TikTok Lite 영상' : 'TikTok 영상';
     if (id) return { service: 'tiktok', name, source: 'https://www.tiktok.com/player/v1/' + id };
     const short = /^\/(?:t\/)?([\w-]+)\/?$/.exec(url.pathname)?.[1];
@@ -496,16 +499,23 @@ async function openVideo(media) {
   const message = element('p', '공유 링크를 확인하는 중입니다.', videoPlayer);
   message.setAttribute('role', 'status');
   try {
-    const response = await fetch('media-link.php?url=' + encodeURIComponent(media.resolve));
-    if (!response.ok) throw new Error('Link resolution failed');
-    const result = await response.json();
-    const resolved = typeof result.url === 'string' ? getVideoEmbed(new URL(result.url)) : null;
+    const response = await fetch('media-link.php?url=' + encodeURIComponent(media.resolve), { cache: 'no-store' });
+    const result = await response.json().catch(() => null);
+    if (result?.error === 'curl_unavailable') {
+      message.textContent = 'NAS Web Station의 PHP 프로필에서 cURL 확장을 활성화해 주세요.';
+      return;
+    }
+    if (!result && response.status === 404) {
+      message.textContent = 'NAS에 media-link.php 파일이 있는지 확인해 주세요.';
+      return;
+    }
+    const resolved = response.ok && typeof result?.url === 'string' ? getVideoEmbed(new URL(result.url)) : null;
     if (!resolved || resolved.resolve || resolved.service !== media.service) throw new Error('Unsupported share destination');
     if (!videoDialog.open || message.parentElement !== videoPlayer) return;
     message.remove();
     mountVideo({ ...resolved, name: media.name });
   } catch {
-    message.textContent = '공유 링크에서 영상 주소를 확인할 수 없습니다.';
+    message.textContent = '공유 링크에서 영상 주소를 확인할 수 없습니다. 앱에서 재생되는 영상이라면 전체 영상 주소를 참고 링크에 넣어 보세요.';
   }
 }
 function createPageMeasure() {
@@ -851,6 +861,84 @@ function repaginate() {
   showSheet();
 }
 
+const reader = pageWindow.closest('.reader');
+let pageDrag;
+let suppressDragClick = false;
+
+reader.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  suppressDragClick = false;
+  if (pageDrag || turning ||
+      event.target.closest('input, select, textarea, label, [contenteditable]')) return;
+
+  pageDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+
+window.addEventListener('pointermove', event => {
+  if (pageDrag?.id !== event.pointerId) return;
+  const dx = event.clientX - pageDrag.x;
+  const dy = event.clientY - pageDrag.y;
+  if (!pageDrag.horizontal && Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+    endPageDrag(event);
+    return;
+  }
+  if (!pageDrag.horizontal) {
+    if (Math.abs(dx) <= 10 || Math.abs(dx) <= Math.abs(dy)) return;
+    pageDrag.horizontal = true;
+    reader.setPointerCapture(event.pointerId);
+  }
+
+  event.preventDefault();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const direction = dx < 0 ? 1 : -1;
+  const paper = turningPaper(direction);
+  pageDrag.paper?.style.removeProperty('transform');
+  pageDrag.paper?.style.removeProperty('transform-origin');
+  pageDrag.paper = null;
+  if ((direction > 0 ? next : prev).disabled) return;
+
+  const angle = Math.min(32, Math.abs(dx) / Math.max(paper.clientWidth, 1) * 85);
+  const frame = turnFrame(direction, angle);
+  paper.style.transform = frame.transform;
+  paper.style.transformOrigin = frame.transformOrigin;
+  pageDrag.paper = paper;
+});
+
+function endPageDrag(event) {
+  if (pageDrag?.id !== event.pointerId) return;
+  const drag = pageDrag;
+  pageDrag = null;
+  drag.paper?.style.removeProperty('transform');
+  drag.paper?.style.removeProperty('transform-origin');
+  if (reader.hasPointerCapture(event.pointerId)) reader.releasePointerCapture(event.pointerId);
+  if (event.type !== 'pointerup' || !drag.horizontal) return;
+
+  suppressDragClick = true;
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+  const threshold = Math.min(48, Math.max(24, pageWindow.clientWidth * 0.06));
+  if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    const direction = dx < 0 ? 1 : -1;
+    if (!(direction > 0 ? next : prev).disabled) turn(direction);
+  }
+}
+
+window.addEventListener('pointerup', endPageDrag);
+window.addEventListener('pointercancel', endPageDrag);
+reader.addEventListener('lostpointercapture', event => {
+  if (event.target === reader) endPageDrag(event);
+});
+reader.addEventListener('dragstart', event => {
+  if (pageDrag) event.preventDefault();
+});
+reader.addEventListener('click', event => {
+  if (!suppressDragClick || event.detail === 0) return;
+  suppressDragClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
 new ResizeObserver(repaginate).observe(pageWindow);
 spreadLayout.addEventListener('change', repaginate);
 document.addEventListener('keydown', event => {
@@ -916,3 +1004,9 @@ async function openBook() {
 }
 
 openBook();
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js').catch(error => {
+    console.warn('Mecipe Book service worker registration failed.', error);
+  });
+}

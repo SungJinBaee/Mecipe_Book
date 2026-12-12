@@ -225,6 +225,7 @@ button:disabled { cursor: default; opacity: .45; }
   background: var(--paper);
   box-shadow: none;
 }
+.reader, .paper, .contents, .leaf { touch-action: pan-y pinch-zoom; }
 #page-window.spread { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .paper {
   position: relative;
@@ -274,14 +275,13 @@ h2 { margin: 0; color: var(--ink); font-size: clamp(1.75rem, 4.5vw, 3rem); line-
 .cover img { display: block; width: 100%; height: 100%; object-fit: contain; background: #eee9dc; border-radius: 6px; }
 .leaf-title { color: var(--ink); margin: 0 0 .55rem; padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
 .ingredients {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-count: 2;
   column-gap: clamp(.65rem, 2cqw, 1.25rem);
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.ingredients li { display: flex; min-width: 0; gap: .4rem; justify-content: space-between; padding: clamp(.26rem, .85cqh, .57rem) 0; border-bottom: 1px dashed var(--rule); }
+.ingredients li { display: flex; break-inside: avoid; min-width: 0; gap: .4rem; justify-content: space-between; padding: clamp(.26rem, .85cqh, .57rem) 0; border-bottom: 1px dashed var(--rule); }
 .ingredients li span { min-width: 0; }
 .ingredients li span + span { text-align: end; color: var(--muted); flex-shrink: 0; max-width: 50%; }
 .step-panels { display: grid; gap: clamp(.85rem, 2.5cqh, 1.5rem); }

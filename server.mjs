@@ -4,6 +4,8 @@ import { lstat, readdir, realpath } from 'node:fs/promises';
 import { isAbsolute, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const backupDirectory = new URL('file:///home/coder/mecipe/');
+
 const routes = new Map([
   ['/', ['www/index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['www/index.html', 'text/html; charset=utf-8']],
@@ -12,7 +14,10 @@ const routes = new Map([
   ['/icon.png', ['www/icon.png', 'image/png']],
   ['/cover.jpg', ['www/cover.jpg', 'image/jpeg']],
   ['/app.js', ['www/app.js', 'text/javascript; charset=utf-8']],
-  ['/recipe/2026_11_30.mecipe', ['recipe/2026_11_30.mecipe', 'application/octet-stream']],
+  ['/manifest.webmanifest', ['www/manifest.webmanifest', 'application/manifest+json']],
+  ['/sw.js', ['www/sw.js', 'text/javascript; charset=utf-8']],
+  ['/icon-192.png', ['www/icon-192.png', 'image/png']],
+  ['/icon-512.png', ['www/icon-512.png', 'image/png']],
 ]);
 
 const assetTypes = {
@@ -35,6 +40,33 @@ function assetType(folder, name) {
   const match = /^[^./\\][^/\\]*\.([a-z0-9]+)$/i.exec(name);
   return match && assetTypes[folder].get(match[1].toLowerCase());
 }
+async function findLatestBackup() {
+  let entries;
+  try {
+    entries = await readdir(backupDirectory, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  let latest = null;
+  for (const entry of entries) {
+    if (!entry.isFile() || !/^[^.].*\.mecipe$/is.test(entry.name)) continue;
+
+    const file = new URL(encodeURIComponent(entry.name), backupDirectory);
+    const info = await lstat(file).catch(() => null);
+    if (!info?.isFile()) continue;
+
+    if (!latest || info.mtimeMs > latest.modified ||
+        (info.mtimeMs === latest.modified && entry.name > latest.name)) {
+      latest = { file, modified: info.mtimeMs, name: entry.name };
+    }
+  }
+  return latest?.file ?? null;
+}
+
+const backup = await findLatestBackup();
+if (backup) routes.set('/recipe/2026_11_30.mecipe', [backup, 'application/octet-stream']);
+
 const server = createServer(async (request, response) => {
   if (!['GET', 'HEAD'].includes(request.method)) {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
