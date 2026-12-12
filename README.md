@@ -34,7 +34,7 @@ NAS의 `/web/mecipe_book/covers` 폴더에 JPG, PNG, WebP 또는 AVIF 이미지�
 
 ## 참고 영상
 
-YouTube, Instagram, Facebook, X, Threads, TikTok의 공개 영상 링크는 책 안에서 엽니다. NAS에서 Facebook, Threads, TikTok 및 TikTok Lite 단축 공유 링크를 열려면 Web Station의 PHP 프로필에 cURL 확장을 활성화합니다. Node 로컬 미리보기에서는 전체 링크로 테스트할 수 있습니다. 게시물이 비공개이거나 서비스에서 임베드를 제한하면 재생이 제한될 수 있습니다.
+YouTube, Instagram, Facebook, X, Threads의 공개 영상 링크는 책 안에서 엽니다. TikTok과 TikTok Lite 링크는 원본 주소를 새 탭에서 엽니다. NAS에서 Facebook과 Threads의 단축 공유 링크를 책 안에서 열려면 Web Station의 PHP 프로필에 cURL 확장을 활성화합니다. Node 로컬 미리보기에서는 전체 링크로 테스트할 수 있습니다. 게시물이 비공개이거나 서비스에서 임베드를 제한하면 재생이 제한될 수 있습니다.
 
 ## PWA 설치
 

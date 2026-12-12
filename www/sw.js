@@ -1,6 +1,6 @@
 // Increment this version when changing the app shell.
 const cachePrefix = `mecipe-book:${self.registration.scope}:`;
-const cacheName = cachePrefix + 'v4';
+const cacheName = cachePrefix + 'v6';
 const scope = self.registration.scope;
 const shell = new Set([
   'index.html', 'style.css', 'archive.js', 'app.js',

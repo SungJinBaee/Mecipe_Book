@@ -455,19 +455,6 @@ function getVideoEmbed(url) {
     };
   }
 
-  if (['tiktok.com', 'lite.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(host)) {
-    const pathId = /\/(?:video|photo|player\/v1)\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1];
-    const sharedId = ['item_id', 'share_item_id', 'aweme_id']
-      .map(key => url.searchParams.get(key)).find(value => /^\d{15,25}$/.test(value ?? ''));
-    const id = pathId || sharedId;
-    const name = host === 'lite.tiktok.com' ? 'TikTok Lite 영상' : 'TikTok 영상';
-    if (id) return { service: 'tiktok', name, source: 'https://www.tiktok.com/player/v1/' + id };
-    const short = /^\/(?:t\/)?([\w-]+)\/?$/.exec(url.pathname)?.[1];
-    if (short && (host !== 'tiktok.com' || url.pathname.startsWith('/t/'))) {
-      const resolverHost = host === 'tiktok.com' ? 'www.tiktok.com' : host;
-      return { service: 'tiktok', name, resolve: 'https://' + resolverHost + url.pathname };
-    }
-  }
   return null;
 }
 
@@ -515,6 +502,7 @@ async function openVideo(media) {
     message.remove();
     mountVideo({ ...resolved, name: media.name });
   } catch {
+    if (!videoDialog.open || message.parentElement !== videoPlayer) return;
     message.textContent = '공유 링크에서 영상 주소를 확인할 수 없습니다. 앱에서 재생되는 영상이라면 전체 영상 주소를 참고 링크에 넣어 보세요.';
   }
 }
